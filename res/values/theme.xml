@@ -1,0 +1,11 @@
+<resources>
+    <style name="Wallet" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">#F7F9F8</item>
+        <item name="android:colorAccent">#208A46</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+    <color name="wallet_black">#040404</color>
+</resources>

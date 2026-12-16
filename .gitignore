@@ -1,0 +1,31 @@
+# Local Android tools and compiler output
+.toolchain/
+build/
+out/
+*.apk
+*.aab
+*.idsig
+*.class
+*.dex
+local.properties
+测试截图/
+# Signing materials and authentication
+.signing/
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+.env
+.env.*
+# Private ledger backups and reports
+*.json
+*.csv
+*.xlsx
+*.pdf
+# Local editors
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
