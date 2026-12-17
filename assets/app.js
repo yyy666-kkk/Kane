@@ -125,7 +125,7 @@ function bars(x){
 }
 function home(x){
  return hero(x,true)+`<form id="quick" class="card box"><div class="line"><h2>${t('一句话记账','Quick entry')}</h2>${btn('add',t('手动记账','Manual')+arrow(),'link')}</div><div class="field">${icon('edit',19)}<input maxlength="100" id="words" enterkeyhint="done" autocomplete="off" placeholder="${t('试试「早餐五元」或「早饭5」','Try “Breakfast 5” or “Salary 3000”')}"><button class="send" aria-label="${t('保存','Save')}">${icon('send',20)}</button></div><div id="preview" aria-live="polite"></div></form>`+
- renewalBanner()+fxCard()+bars(x)+(x.exp.length?section(t('支出分类','Spending by category'),'review')+
+ renewalBanner()+fxCard()+metalCard()+bars(x)+(x.exp.length?section(t('支出分类','Spending by category'),'review')+
  `<div class="three card categories">${x.exp.slice(0,3).map(a=>btn('cat:'+a.k,ci(a.k)+`<span>${name(a.k)}</span><b>${money(a.value,0)}</b><small>${pct(a.value,x.spent)}</small>`,'mini')).join('')}</div>`:'')+
  section(t('最近记录','Recent entries'),'ledger')+`<div class="card">${x.rows.slice(0,5).map(r=>row(r,true)).join('')||empty()}</div>`;
 }
@@ -137,7 +137,7 @@ function segments(options,val,a){
 }
 function ledger(x){
  const head=segments(ledgerOptions(),ledgerMode,'ledgerTab');
- if(ledgerMode==='goals')return head+goalPage();
+ if(ledgerMode==='goals')return head+savingsPage();
  if(ledgerMode==='subs')return head+subPage();
  return head+hero(x)+heatmap()+segments([['all',t('全部','All')],['out',t('支出','Expenses')],['in',t('收入','Income')]],filter,'filter')+
  `<div class="field search">${icon('search',20)}<input type="search" id="search" placeholder="${t('搜索分类、备注或金额','Category, note or amount')}" value="${esc(search)}"></div>
@@ -266,7 +266,7 @@ function render(scroll=true){
  if(tab==='fx')updateFx();
  if(tab==='edit')updateEntry();
  if(scroll)window.scrollTo(0,0);
- finishScreen(prior);
+ finishScreen(prior);refreshMetals();
 }
 function toast(message){
  if(dlg.open){let error=$('#error');if(!error){error=document.createElement('p');error.id='error';error.className='red';dlg.append(error)}error.textContent=message;return}
@@ -387,7 +387,7 @@ function receiveBackup(raw){
 }
 function act(action){
  const [a,v]=action.split(':');
- if(surfaceAction(a,v)||kaneAction(a,v)||planAction(a,v)||extraAction(a,v))return;
+ if(metalAction(a,v)||savingsAction(a,v)||surfaceAction(a,v)||kaneAction(a,v)||planAction(a,v)||extraAction(a,v))return;
  if(['ledger','cat','filter','daily'].includes(a))ledgerMode='rows';
  if(['home','review','ledger','more'].includes(a)){reviewMode='overview';tab=a;filter='all';search='';category='';split='out';render();return}
  switch(a){
@@ -401,12 +401,12 @@ function act(action){
    case 'resetTheme':saveTheme({...themeDefaults,custom:undefined});break;
    case 'custom':editColor();break;
    case 'files':
-     modal(t('备份与恢复','Backup & restore'),'<p>'+t('备份包含未加密的账目、目标、订阅、头像、用户名和设置，请妥善保管。','Backups include unencrypted records, goals, subscriptions, photo, username and settings. Keep them private.')+'</p>'+
+     modal(t('备份与恢复','Backup & restore'),'<p>'+t('备份包含未加密的账目、目标、订阅、头像、用户名和设置，请妥善保管。','Backups include unencrypted records, goals, subscriptions, photo, username and settings. Keep them private.')+' '+st('backup')+'</p>'+
        btn('backup',icon('up')+t('导出备份','Export backup'),'primary')+
        btn('restore',icon('down')+t('从备份恢复','Restore backup'),'danger muted'));
      break;
    case 'about':
-     modal('Kane'+' V1.7.0','<p>'+t('账本和头像保存在本机。仅联网获取中国银行公开牌价，不上传账本或头像。卸载或换机前，请先导出备份。','Entries and photos stay on your phone. Only public Bank of China quotes are fetched. Export before uninstalling or changing phones.')+'</p><p>'+t('支出达到 80%、用完预算或超支时提醒。收入单独统计，不增加可用预算。','Alerts at 80%, 100% and over budget. Income does not raise your limit.')+'</p>');
+     modal('Kane'+' V1.7.3','<p>'+st('private')+'</p><p>'+t('支出达到 80%、用完预算或超支时提醒。收入单独统计，不增加可用预算。','Alerts at 80%, 100% and over budget. Income does not raise your limit.')+'</p>');
      break;
    case 'close':dismissSheet();break;
    case 'months':year=+m.slice(0,4);months();break;
@@ -419,7 +419,7 @@ function act(action){
      if(Object.hasOwn(languageNames,v)&&saveData({...db,lang:v})){
        dlg.close();render(false);
      }break;
-   case 'add':if(tab==='ledger'&&ledgerMode==='goals')goalForm();else if(tab==='ledger'&&ledgerMode==='subs')library();else edit();break;
+   case 'add':if(tab==='ledger'&&ledgerMode==='goals'){if(savingsMode==='balances')assetPicker();else goalForm()}else if(tab==='ledger'&&ledgerMode==='subs')library();else edit();break;
    case 'edit':dlg.close();edit(db.rows.find(r=>r.id===+v));break;
    case 'pick':case 'direction':
      draft.k=a==='pick'?v:v==='in'?(isIn(draft.k)?draft.k:'salary'):(isIn(draft.k)?'breakfast':draft.k);
@@ -442,7 +442,7 @@ function act(action){
      else{const f=document.createElement('input');f.type='file';f.onchange=async()=>receiveBackup(await f.files[0].text());f.click()}
      break;
    case 'confirmrestore':
-     if(restoreData&&saveData(restoreData)){if(native)native.clearAlert();restoreData=null;quickDraft='';readQuotes();postDue();dlg.close();m=current();act('home');toast(t('已恢复','Restored'))}
+     if(restoreData&&saveData(restoreData)){if(native)native.clearAlert();restoreData=null;quickDraft='';readQuotes();postDue();refreshMarket();dlg.close();m=current();act('home');toast(t('已恢复','Restored'))}
      break;
  }
 }
@@ -463,7 +463,7 @@ document.addEventListener('input',e=>{
 });
 function resumeWallet(foreground=false){
  if(!loaded)return;
- if(foreground){syncReminders(true);if(dlg.open&&$("#reminderList"))reminderList()}
+ if(foreground){refreshMetals(true);refreshMarket();syncReminders(true);if(dlg.open&&$("#reminderList"))reminderList()}
  syncTheme();
  if(tab==='home'&&$('#headline')&&db.username)$('#headline').textContent=greeting(db.username);
  const now=day();
@@ -475,6 +475,6 @@ function resumeWallet(foreground=false){
  }else if(!dlg.open&&(tab==='more'||(tab==='ledger'&&ledgerMode==='subs')))render(false);
 }
 if(loaded){
- readQuotes();postDue();syncJobs();render();refreshQuotes();setInterval(resumeWallet,60000);
+ readQuotes();readMetals();postDue();syncJobs();render();refreshQuotes();refreshMarket();setInterval(resumeWallet,60000);
 }else main.textContent='无法读取账本，已停止写入以保护原始数据。 Ledger unreadable. Writes paused.';
 

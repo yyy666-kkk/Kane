@@ -47,7 +47,7 @@ if(!(Test-Path $key)){
     [IO.File]::WriteAllText((Join-Path $PSScriptRoot $pass),[Convert]::ToBase64String($buf))
     Invoke-WalletTool "$jdk\bin\keytool.exe" -genkeypair -alias wallet -keystore $key -storetype PKCS12 "-storepass:file" $pass -keyalg RSA -keysize 3072 -validity 15000 -dname "CN=Pocket Wallet"
 }
-$out="Kane-V1.7.0.apk"
+$out="Kane-V1.7.3.apk"
 Invoke-WalletTool $java -jar "$bt\lib\apksigner.jar" sign --ks $key --ks-pass "file:$pass" --v4-signing-enabled false --out $out "$work\aligned.apk"
 Invoke-WalletTool $java -jar "$bt\lib\apksigner.jar" verify --verbose --print-certs $out
 Invoke-WalletTool "$bt\zipalign.exe" -c 4 $out

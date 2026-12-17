@@ -45,9 +45,10 @@ function receiveQuotes(status,html){
     else{let note=$('#rateNotice');if(!note){note=document.createElement('small');note.id='rateNotice';dlg.append(note)}note.textContent=message}
  }
  manualRefresh=false;paintQuotes();
- if(tab==='ledger'&&ledgerMode==='subs'&&!dlg.open)render(false);
+ if(tab==='ledger'&&((ledgerMode==='subs'&&!dlg.open)||(ledgerMode==='goals'&&savingsMode==='balances')))render(false);
 }
 function paintQuotes(){
+ paintMetals();
  if($('#fxInfo'))$('#fxInfo').innerHTML=fxInfo();
  if($('#quote'))$('#quote').innerHTML=quoteLine();
  if($('#fxAmount'))updateFx();

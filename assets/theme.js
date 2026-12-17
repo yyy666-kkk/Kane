@@ -77,7 +77,7 @@ function saveTheme(patch){
 function settings(){
  const item=(a,key,title,desc='',tail='')=>btn(a,'<i class="settingMark">'+icon(key,19)+'</i>'+`<span class="grow">${title}${desc?'<small>'+desc+'</small>':''}</span>${tail}`+arrow(),'option');
  const budgetValue=budget(db,m);
- return `<div class="settingsTitle"><h1>${t('设置','Settings')}</h1><small>V1.7.0</small></div>
+ return `<div class="settingsTitle"><h1>${t('设置','Settings')}</h1><small>V1.7.3</small></div>
  ${btn('profileMenu','<span class="round avatarTail">'+avatar()+'</span><div class="grow"><h1>'+esc(db.username||'Kane')+'</h1><small>'+t('个性化与账户','Profile & account')+'</small></div>'+arrow(),'card hero who')}
  <h3>${t('个性化','Personalization')}</h3><section class="card">
  ${item('avatar','user',t('头像','Profile photo'),t('选择或更换头像','Choose or change photo'))}

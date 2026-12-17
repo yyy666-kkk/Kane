@@ -32,8 +32,9 @@ public class MainActivity extends Activity {
     private static final String ORIGIN="https://wallet.invalid/";
     private static final String CHANNEL="budget";
     private final ExecutorService io=Executors.newSingleThreadExecutor();
+    private final ExecutorService market=Executors.newFixedThreadPool(3);
     private final ExecutorService network=Executors.newSingleThreadExecutor();
-    private boolean backgrounded;
+    private volatile boolean backgrounded;
     private WebView view;
     private FrameLayout frame;
     private AtomicFile ledger;
@@ -68,8 +69,8 @@ public class MainActivity extends Activity {
                 String u=request.getUrl().toString();
                 if(u.startsWith(ORIGIN)){
                     String name=u.substring(ORIGIN.length());
-                    if(name.matches("index\\.html|flags/[a-z]{2}\\.svg|surface\\.js|surface\\.css|kane\\.js|app\\.js|i18n\\.js|core\\.js|theme\\.js|finance\\.js|views\\.js|catalog\\.js|plans\\.js|organizer\\.js|style\\.css")){
-                        String mime=name.endsWith("svg")?"image/svg+xml":name.endsWith("js")?"application/javascript":name.endsWith("css")?"text/css":"text/html";
+                    if(name.matches("index\\.html|banks/[a-z0-9]+\\.jpg|metals\\.js|holdings\\.js|savings\\.js|flags/[a-z]{2}\\.svg|surface\\.js|surface\\.css|kane\\.js|app\\.js|i18n\\.js|core\\.js|theme\\.js|finance\\.js|views\\.js|catalog\\.js|plans\\.js|organizer\\.js|style\\.css")){
+                        String mime=name.endsWith("jpg")?"image/jpeg":name.endsWith("svg")?"image/svg+xml":name.endsWith("js")?"application/javascript":name.endsWith("css")?"text/css":"text/html";
                         try{return new WebResourceResponse(mime,"UTF-8",getAssets().open(name));}
                         catch(IOException ignored){}
                     }
@@ -109,6 +110,7 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy(){
         io.shutdown();
         network.shutdownNow();
+        market.shutdownNow();
         view.destroy();
         super.onDestroy();
     }
@@ -141,9 +143,12 @@ public class MainActivity extends Activity {
     }
     // Request only a public quote sheet, without any ledger data or preferences.
     private static String fetchSheet(String domain) throws IOException{
-        HttpsURLConnection c=(HttpsURLConnection)new URL("https://"+domain+"/sourcedb/whpj/").openConnection();
+        return fetchPublic("https://"+domain+"/sourcedb/whpj/","UTF-8");
+    }
+    private static String fetchPublic(String url,String charset) throws IOException{
+        HttpsURLConnection c=(HttpsURLConnection)new URL(url).openConnection();
         c.setConnectTimeout(6500);c.setReadTimeout(6500);c.setUseCaches(false);c.setInstanceFollowRedirects(false);
-        c.setRequestProperty("Accept","text/html");
+        c.setRequestProperty("Accept","*/*");
         try{
             if(c.getResponseCode()!=200)throw new IOException();
             try(InputStream in=c.getInputStream(); ByteArrayOutputStream out=new ByteArrayOutputStream()){
@@ -152,7 +157,7 @@ public class MainActivity extends Activity {
                     if(out.size()+n>524288)throw new IOException();
                     out.write(buffer,0,n);
                 }
-                return out.toString("UTF-8");
+                return out.toString(charset);
             }
         }finally{c.disconnect();}
     }
@@ -236,6 +241,40 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void chooseAvatar(){
             runOnUiThread(()->pick(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .putExtra(Intent.EXTRA_LOCAL_ONLY,true).setType("image/*"),AVATAR));
+        }
+        // Only a validated public instrument code leaves the device, never a balance or quantity.
+        @JavascriptInterface public void fetchMarket(String key){
+            if(key==null||!key.matches("gold|(?:sh|sz|bj|jj)[0-9]{6}|hk[0-9]{5}|us[A-Z]{1,8}"))return;
+            market.execute(()->{
+                boolean gold=key.equals("gold");
+                String body="";
+                try{
+                    if(hasInternet()){
+                        body=fetchPublic(gold?"https://www.sge.com.cn/graph/quotations?instid=Au99.99"
+                                :"https://qt.gtimg.cn/q="+key,gold?"UTF-8":"GBK");
+                    }
+                }catch(Exception ignored){}
+                js("window.receiveMarket && receiveMarket("+JSONObject.quote(key)+","+JSONObject.quote(body)+")");
+            });
+        }
+        @JavascriptInterface public String lastMetals(){return getPreferences(0).getString("metals","");}
+        @JavascriptInterface public void cacheMetals(String data){
+            if(data!=null&&data.length()<2048)getPreferences(0).edit().putString("metals",data).apply();
+        }
+        @JavascriptInterface public void fetchMetals(int request){
+            market.execute(()->{
+                String state="failed",body="";
+                try{
+                    if(backgrounded||!hasInternet())state="offline";
+                    else{
+                        String text=fetchPublic("https://qt.gtimg.cn/q=hf_XAU,hf_XAG,hf_XPT","GBK");
+                        if(text.length()<8192&&text.contains("v_hf_")){
+                            state="ok";body=text;
+                        }
+                    }
+                }catch(Exception ignored){}
+                js("window.receiveMetals && receiveMetals("+request+",'"+state+"',"+JSONObject.quote(body)+")");
+            });
         }
         @JavascriptInterface public String lastQuotes(){return getPreferences(0).getString("quotes","");}
         @JavascriptInterface public void cacheQuotes(String data){

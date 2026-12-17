@@ -104,6 +104,7 @@ const Finance=(()=>{
    if(!Number.isSafeInteger(total))throw Error('total');
    if(typeof Kane!=='undefined')Kane.check(data);
    if(typeof Plans!=='undefined')Plans.check(data);
+   if(typeof Holdings!=='undefined')Holdings.check(data);
    return data;
  }
  function addDays(date,n){

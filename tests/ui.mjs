@@ -1,10 +1,10 @@
 
 import {spawn} from 'node:child_process';
 import {resolve} from 'node:path';
-import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
+import {writeFileSync,readFileSync,existsSync,mkdirSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
-for(const dir of ['build','测试截图'])mkdirSync(dir,{recursive:true});
+for(const dir of ["build","测试截图"])mkdirSync(dir,{recursive:true});
 const profile=resolve('build/test-'+Date.now());
 const browser=spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless=new','--no-first-run','--disable-background-networking','--no-default-browser-check','--disable-sync','--disable-extensions','--disable-gpu','--user-data-dir='+profile,'--remote-debugging-port=0','about:blank'],{windowsHide:true,stdio:['ignore','ignore','pipe']});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -46,6 +46,191 @@ try{
  const quick=async v=>{await input('#words',v);await exec("$('#quick').requestSubmit()")};
  await cdp('Runtime.enable');await cdp('Page.enable');await size(400);
  await cdp('Page.navigate',{url:pathToFileURL(resolve('assets/index.html')).href});await sleep(600);
+ if(process.argv.includes('--metals')){
+   const line=(k,n,p,time='10:21:05')=>'v_hf_'+k+'="'+[n,0,0,0,0,0,time,p,0,0,0,0,'2026-12-16','Test'].join(',')+'";';
+   const sample=[line('XAU',3615.01,3666),line('XAG',43.5,42.97),line('XPT',1271.23,1291)].join('\n');
+   const body=process.argv.includes('--live')?readFileSync('build/live.txt','utf8'):sample;
+   const source=`window.fetchCount=0;window.Wallet={
+     load:()=>'',store:x=>true,
+     reminders:()=>true,renewals:()=>{},systemDark:()=>false,chrome:()=>{},lastQuotes:()=>'',fetchQuotes:()=>{},
+     lastMetals:()=>localStorage.metals||'',cacheMetals:x=>{localStorage.metals=x},
+     fetchMetals:id=>{fetchCount++;setTimeout(()=>receiveMetals(id,localStorage.body?'ok':'offline',localStorage.body||''),40)}
+   }`;
+   await cdp('Page.addScriptToEvaluateOnNewDocument',{source});await cdp('Page.reload');await sleep(450);
+   assert.match(await exec("$('#metalStamp').textContent"),/暂无报价/);
+   assert.equal(await exec("$('.fxCard').nextElementSibling.classList.contains('metalCard')"),true);
+   await exec("localStorage.body="+JSON.stringify(body)+";window.dispatchEvent(new Event('online'))");await sleep(140);
+   assert.equal(await exec('Object.keys(metalCache).length'),3);
+   assert.equal(await exec("$('#metalUnit').textContent"),'¥/g');
+   assert.equal(await exec("$('#metalXAU .metalPrice').innerText"),await exec("(metalCache.XAU.price*quotes.rates.USD/31.1034768).toFixed(2)"));
+   assert.equal(await exec('fetchCount'),2);
+   await exec("receiveQuotes('offline');window.scrollTo(0,$('.fxCard').offsetTop-76)");
+   await snap('v173-home');await click('metal:XAU');await snap('v173-sheet');
+   assert.match(await exec("$('#metalSheet').innerText"),/Au99.99/);
+   await exec('dlg.close()');
+   await input('#words','早餐8');await click('reloadMetals');await click('reloadMetals');await sleep(130);
+   assert.equal(await exec('fetchCount'),3);
+   assert.equal(await exec("$('#words').value"),'早餐8');
+   await click('review');await exec("refreshMetals(true)");assert.equal(await exec('fetchCount'),3);
+   await click('home');await exec("localStorage.body='';resumeWallet(true)");await sleep(130);
+   assert.match(await exec("$('#metalStamp').textContent"),/离线/);
+   const previous=await exec('JSON.stringify(metalCache)');
+   await cdp('Page.reload');await sleep(500);
+   assert.equal(await exec('JSON.stringify(metalCache)'),previous);
+   await exec("receiveQuotes('offline');db.material='glass';db.theme={...themeDefaults,mode:'dark'};render();window.scrollTo(0,$('.fxCard').offsetTop-76)");
+   await snap('v173-dark');
+   await exec("localStorage.body="+JSON.stringify(body.split('\n')[0])+";refreshMetals(true)");await sleep(120);
+   assert.equal(await exec("document.querySelectorAll('.metalName small').length"),2);
+   assert.equal(await exec("Object.keys(metalCache).length"),3);
+   await exec("localStorage.body="+JSON.stringify(body)+";refreshMetals(true)");await sleep(120);
+   assert.equal(await exec("document.querySelectorAll('.metalName small').length"),0);
+   for(const [width,scale] of [[320,100],[375,125],[350,160]]){
+     await size(width);
+     for(const lang of await exec('Object.keys(languageNames)')){
+       const problem=await exec(`(()=>{
+         db.lang='${lang}';db.theme.scale=${scale};db.theme.zoom=true;db.currency='KRW';render(false);
+         return [...document.querySelectorAll('.metalCard,.metalRow,.metalPrice,.metalMove,.metalName,.metalTools')].filter(n=>n.scrollWidth>n.clientWidth+2).map(n=>n.className)
+       })()`);
+       assert.deepEqual(problem,[],width+' '+lang);
+     }
+   }
+   await exec("db.currency='USD';render()");assert.equal(await exec("$('#metalUnit').textContent"),'USD/g');
+   assert.deepEqual(errors,[]);
+   console.log('Metals UI, cache, refresh, resume, alternate currency and layout checks passed');
+   await cdp('Browser.close');ws.close();process.exit(0);
+ }
+ if(process.argv.includes('--market')){
+   // Simulate Android's bridge on launch, failed fetches, network recovery and resume.
+   const initial={version:1,lang:'zh',rows:[],budgets:{},holdings:[
+     {id:100,type:'gold',key:'gold',name:'',date:'2026-12-16',amounts:[0],quantity:'1.05',unit:'CNY'},
+     {id:101,type:'funds',key:'jj000001',name:'',date:'2026-12-16',amounts:[0],quantity:'1000',unit:'CNY'}
+   ]};
+   await exec("localStorage.wallet="+JSON.stringify(JSON.stringify(initial)));
+   const source=`window.calls=[];window.Wallet={
+      load:()=>localStorage.wallet,store:x=>{localStorage.wallet=x;return true},
+      reminders:()=>true,renewals:()=>{},systemDark:()=>false,chrome:()=>{},lastQuotes:()=>'',fetchQuotes:()=>{},
+      fetchMarket:key=>{calls.push(key);setTimeout(()=>receiveMarket(key,localStorage[key]||''),35)}
+   }`;
+   await cdp('Page.addScriptToEvaluateOnNewDocument',{source});
+   await cdp('Page.reload');await sleep(600);
+   assert.deepEqual(await exec('calls'),['gold','jj000001']);
+   await click('ledger');await click('ledgerTab:goals');
+   assert.equal(await exec("$('#assetTotal').textContent"),'—');
+   const data=JSON.stringify({times:['14:08','15:30'],now:'18:30',delaystr:'2026年12月16日 15:45:00',data:['752.1','795.9'],heyue:'Au99.99'});
+   await exec("localStorage.gold="+JSON.stringify(data)+";window.dispatchEvent(new Event('online'))");
+   await sleep(150);assert.equal(await exec("db.holdings[0].amounts[0]"),83570);
+   assert.match(await exec('main.innerText'),/未计入/);
+   const fund='v_jj000001="000001~示例~0~0~~1.012~3.6150~1.46~2026-12-15~";';
+   await exec("localStorage.gold='';localStorage.jj000001="+JSON.stringify(fund)+";resumeWallet(true)");
+   await sleep(200);
+   assert.match(await exec("$('#assetTotal').innerText"),/1,847.70/);
+   assert.match(await exec('main.innerText'),/沿用上次报价/);
+   await exec("localStorage.jj000001=''");
+   await cdp('Page.reload');await sleep(600);
+   await click('ledger');await click('ledgerTab:goals');
+   assert.match(await exec("$('#assetTotal').innerText"),/1,847.70/);
+   assert.deepEqual(errors,[]);
+   console.log('Market launch, partial failure, reconnect, foreground, offline restart passed');
+   await cdp('Browser.close');ws.close();process.exit(0);
+ }
+ if(process.argv.includes('--banks')){
+   const old={version:1,lang:'zh',rows:[],budgets:{},holdings:[
+     {id:3,type:'boc',unit:'CNY',amounts:[50000],name:'',date:'2026-12-15'}
+   ]};
+   await exec('receiveBackup('+JSON.stringify(JSON.stringify(old))+')');await click('confirmrestore');
+   await click('ledger');await click('ledgerTab:goals');await click('assetNew');await click('assetGroup:banks');
+   assert.equal(await exec("document.querySelectorAll('#assetLibrary button').length"),100);
+   for(const term of ['长沙银行','長沙銀行','e钱庄','CSYH','Changsha','changshayinhang','长沙']){
+     await input('#assetQuery',term);
+     assert.equal(await exec("$('#assetLibrary button').dataset.a"),'assetPick:changsha',term);
+   }
+   assert.equal(await exec("document.querySelectorAll('#assetLibrary button').length"),2);
+   await snap('v172-changsha');
+   await input('#assetQuery','湖南');await snap('v172-hunan');
+   await click('assetPick:changsha');
+   assert.equal(await exec("$('#assetUnit').value"),'CNY');
+   await input('#assetAmount0','3210.95');await click('assetSave:changsha');
+   await click('add');await click('assetGroup:banks');await input('#assetQuery','示例地区银行');await click('assetPick:custombank');
+   assert.equal(await exec("$('#assetName').value"),'示例地区银行');
+   await input('#assetAmount0','112.51');await click('assetSave:custombank');
+   await cdp('Page.reload');await sleep(550);await click('ledger');await click('ledgerTab:goals');
+   assert.deepEqual(await exec('db.holdings[0]'),old.holdings[0]);
+   assert.equal(await exec("$('#assetTotal').textContent"),'¥3,823.46');
+   assert.equal(await exec("$('.assetHeading bdi').textContent"),'¥3,823.46');
+   assert.equal(await exec("db.rows.length"),0);
+   await snap('v172-balances');
+   await exec('receiveBackup(JSON.stringify(db))');await click('confirmrestore');
+   assert.deepEqual(await exec('db.holdings.map(p=>p.type)'),['boc','changsha','custombank']);
+   assert.deepEqual(errors,[]);
+   console.log('100 bank templates, Changsha search and totals, custom bank, upgrade and restore passed');
+   await cdp('Browser.close');ws.close();process.exit(0);
+ }
+ if(process.argv.includes('--savings')){
+   const changeField=async (id,val)=>{await input('#'+id,val);await exec("$('#"+id+"').dispatchEvent(new Event('change',{bubbles:true}))")};
+   const open=async type=>{await click('assetNew');await click('assetPick:'+type)};
+   const addBalance=async (type,...amounts)=>{
+     await open(type);
+     for(const [i,n] of amounts.entries())await input('#assetAmount'+i,n);
+     await click('assetSave:'+type);
+     assert.equal(await exec("dlg.open"),false,type);
+   };
+   await click('ledger');await click('ledgerTab:goals');await snap('v171-empty');
+   await click('add');for(let i=0;i<40&&!await exec("[...document.querySelectorAll('#assetLibrary img')].every(img=>img.complete)");i++)await sleep(50);
+   assert.equal(await exec("[...document.querySelectorAll('#assetLibrary img')].filter(i=>i.naturalWidth>0).length"),113);
+   await click('assetGroup:banks');await snap('v171-picker');
+   await input('#assetQuery','运通银行');
+   assert.equal(await exec("$('#assetLibrary button').dataset.a"),'assetPick:amex');
+   await click('close');await sleep(320);
+   await addBalance('wechat','168.52','3000');await addBalance('alipay','256','1200.05');
+   await addBalance('boc','5000');await addBalance('hsbc','1500');await addBalance('amex','321.50');
+   assert.equal(await exec('db.rows.length'),0);
+   assert.equal(await exec('Holdings.summary(db.holdings,account(),quotes).amount'),962457+Math.round(150000*.8552)+Math.round(32150*6.70015));
+   await open('wechat');await input('#assetAmount0','-1');await click('assetSave:wechat');
+   assert.equal(await exec('dlg.open'),true);
+   await input('#assetAmount0','12');await click('assetSave:wechat');assert.match(await exec("$('#error').innerText"),/已存在/);
+   await click('close');await sleep(320);
+   await open('gold');await input('#quantity','2.345');await click('assetSave:gold');
+   assert.match(await exec('main.innerText'),/未计入/);
+   const receive=async(key,body)=>exec('inFlight.add("'+key+'");receiveMarket("'+key+'",'+JSON.stringify(body)+')');
+   const gold=JSON.stringify({heyue:'Au99.99',times:['10:06','10:07'],now:'10:06',data:['785.38','999'],delaystr:'2026年12月15日 10:06:30'});
+   await receive('gold',gold);
+   assert.equal(await exec('db.holdings.at(-1).amounts[0]'),184172);
+   await open('stocks');await input('#symbol','600000');await input('#quantity','100');await snap('v171-stock');await click('assetSave:stocks');
+   const quote=Array(31).fill('');Object.assign(quote,{1:'浦发银行',2:'600000',3:'10.40',30:'20261215141503'});
+   await receive('sh600000','v_sh600000="'+quote.join('~')+'";');
+   await open('funds');await input('#symbol','000001');await input('#quantity','123.4500');await click('assetSave:funds');
+   await receive('jj000001','v_jj000001="000001~华夏成长混合~0~0~~1.0420~3.6150~1.4606~2026-12-15~";');
+   assert.equal(await exec('db.holdings.at(-1).amounts[0]'),12863);
+   await snap('v171-assets');await exec("window.scrollTo(0,document.body.scrollHeight)");await snap('v171-investments');await exec('window.scrollTo(0,0)');
+   const old=await exec('JSON.stringify(db)');
+   await receive('gold','');await receive('jj000001','bad');
+   assert.equal(await exec('JSON.stringify(db)'),old);
+   await click('maskAssets');assert.doesNotMatch(await exec('main.innerText'),/168.52|10,000|5,000|1,500/);await click('maskAssets');
+   await cdp('Page.reload');await sleep(550);
+   assert.deepEqual(await exec('db.holdings'),JSON.parse(old).holdings);
+   await click('ledger');await click('ledgerTab:goals');
+   const id=await exec('db.holdings[5].id');
+   await click('assetEdit:'+id);await input('#quantity','1.5');await click('assetSave:'+id);
+   assert.equal(await exec('db.holdings[5].amounts[0]'),117807);
+   await click('assetEdit:'+id);await click('assetDrop:'+id);await click('assetRemove:'+id);
+   assert.equal(await exec('db.holdings.length'),7);
+   await exec('receiveBackup('+JSON.stringify(old)+')');await click('confirmrestore');
+   assert.equal(await exec('db.holdings.length'),8);
+   await click('ledger');await click('ledgerTab:goals');
+   await open('stocks');await changeField('pricingMode','manual');await input('#assetAmount0','56.20');await click('assetSave:stocks');
+   assert.equal(await exec('db.holdings.at(-1).amounts[0]'),5620);
+   await size(320);
+   for(const lang of await exec('Object.keys(languageNames)')){
+      await exec("db.lang='"+lang+"';render()");
+      assert.equal(await exec("document.documentElement.scrollWidth<=innerWidth&&!main.innerText.includes('undefined')"),true,lang);
+      await open('funds');assert.equal(await exec('dlg.scrollWidth<=dlg.clientWidth+1'),true,lang);await exec('dlg.close()');
+      if(lang==='ar')await snap('v171-ar');
+   }
+   await exec("db.lang='zh';render()");
+   await click('savingsMode:targets');await click('add');assert.equal(await exec("!!$('#goalAmount')"),true);
+   await exec('dlg.close()');assert.deepEqual(errors,[]);
+   console.log('Savings UI checks passed');await cdp('Browser.close');ws.close();process.exit(0);
+ }
  if(process.argv.includes('--surface')){
    await cdp('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
    const pickMaterial=async k=>{
@@ -173,7 +358,7 @@ try{
        previous=state.layout;
        bars.push(state.bar);
      }
-     assert.equal(await exec("$('.settingsTitle small').textContent"),'V1.7.0');
+     assert.equal(await exec("$('.settingsTitle small').textContent"),'V1.7.3');
      if(process.argv.includes('--nav-only')){
        await exec(`nav.hidden=true;main.style.cssText='padding:0;margin:0;display:grid;gap:10px';main.innerHTML=${JSON.stringify(bars.join(''))};main.querySelectorAll('nav').forEach(n=>n.style.position='static');window.scrollTo(0,0)`);
        const height=await exec('main.offsetHeight');
@@ -222,7 +407,7 @@ try{
    if(['ar','de','ru'].includes(code)){
       await click('review');await click('sub:calendar');await snap('v165-calendar-'+code);
       await click('sub:report');await snap('v165-report-'+code);
-      await click('ledger');await click('ledgerTab:goals');await snap('v165-goals-'+code);
+      await click('ledger');await click('ledgerTab:goals');await click('savingsMode:targets');await snap('v165-goals-'+code);
    }
    await click('more');
    if(code==='de'||code==='ar')await snap('v165-settings-'+code);
@@ -340,7 +525,7 @@ try{
  await size(400);await click('username');await input('#nickname','Ethan');await exec("$('#profile').requestSubmit()");
  await snap('v16-settings');await click('dataExport');await click('close');
  await click('ledger');await click('ledgerTab:goals');
- await click('goalNew');await click('purpose:1');await input('#goalName','北海道旅行');await input('#goalAmount','6000');await input('#goalSaved','3420');
+ await click('savingsMode:targets');await click('goalNew');await click('purpose:1');await input('#goalName','北海道旅行');await input('#goalAmount','6000');await input('#goalSaved','3420');
  await change('deadline','date');await snap('v16-newgoal');await click('saveGoal:0');
  await click('goalNew');await click('purpose:5');await input('#goalAmount','8900');await input('#goalSaved','2700');await click('saveGoal:0');
  assert.equal(await exec('db.goals.length'),2);await snap('v16-goals');

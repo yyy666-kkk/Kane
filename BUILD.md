@@ -12,7 +12,7 @@ Kane 用 PowerShell 调用 Android SDK 和 JDK 工具构建。希望直接使用
 ./build.ps1
 ```
 
-脚本会编译资源和 Java 源码，打包本地网页与旗帜图标，校验资源路径，签名并验证安装包。当前输出文件为 `Kane-V1.7.0.apk`。
+脚本会编译资源和 Java 源码，打包本地网页、机构图标与旗帜，校验资源路径，签名并验证安装包。当前输出文件为 `Kane-V1.7.3.apk`。
 
 **本地构建使用自己的签名。** 首次构建会在被 Git 忽略的 `.signing/` 中生成密钥和密码文件。请私下妥善备份，不要提交或公开。本地签名无法直接覆盖安装从本项目 Releases 下载的版本。测试时建议使用独立模拟器。
 
@@ -25,6 +25,8 @@ node tests/core.cjs
 node tests/finance.cjs
 node tests/plans.cjs
 node tests/kane.cjs
+node tests/holdings.cjs
+node tests/metals.cjs
 ```
 
 界面测试使用独立的无头 Chrome 会话和示例数据。默认浏览器位置是 `C:\Program Files\Google\Chrome\Application\chrome.exe`。如果安装位置不同，可修改 `tests/ui.mjs` 的启动路径。
@@ -32,9 +34,13 @@ node tests/kane.cjs
 ```powershell
 node tests/ui.mjs
 node tests/ui.mjs --surface
+node tests/ui.mjs --savings
+node tests/ui.mjs --banks
+node tests/ui.mjs --market
+node tests/ui.mjs --metals
 ```
 
-第一组覆盖语言切换、记账、报表、订阅与提醒等流程。第二组检查材质、取色器、货币图标、弹层拖动、大字号及部分前景和背景颜色的对比度。测试截图保存在本地的 `测试截图/` 中。
+第一组覆盖语言切换、记账、报表、订阅与提醒等流程。第二组检查材质、取色器、货币图标、弹层拖动、大字号及部分前景和背景颜色的对比度。其余四组分别检查资产汇总、银行搜索与恢复、持仓行情、首页贵金属报价。行情测试使用模拟数据和模拟的 Android 接口，可离线执行。测试截图保存在本地的 `测试截图/` 中。
 
 提醒日期逻辑可用 JDK 单独验证。
 
