@@ -3,6 +3,7 @@
 const extraLocales=['zh-Hant','es','ar','fr','ru','hi','pt','ja','de'];
 const languageNames={zh:'简体中文','zh-Hant':'繁體中文',en:'English',es:'Español',ar:'العربية',fr:'Français',ru:'Русский',hi:'हिन्दी',pt:'Português',ja:'日本語',de:'Deutsch'};
 const phrases={
+"Rules":["規則","Reglas","قواعد","Règles","Правила","नियम","Regras","ルール","Regeln"],
 "See all":["查看全部","Ver todo","عرض الكل","Tout voir","Все","सभी देखें","Ver tudo","すべて見る","Alle"],
 "Home":["首頁","Inicio","الرئيسية","Accueil","Главная","होम","Início","ホーム","Start"],
 "Insights":["複盤","Análisis","التحليل","Bilan","Анализ","समीक्षा","Análise","振り返り","Analyse"],

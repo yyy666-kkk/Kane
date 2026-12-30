@@ -76,7 +76,8 @@ const Finance=(()=>{
  }).join('|'),'gi');
  function parseEntry(text,account,q,adapt){
    let unit='',conflict=false;
-   const body=text.normalize('NFKC').replace(token,s=>{
+   const body=text.normalize('NFKC').replace(token,(s,index,full)=>{
+     if(/[0-9一二三四五六七八九十]\s*$/.test(full.slice(0,index))&&/^\s*[0-9一二三四五六七八九十]/.test(full.slice(index+s.length)))conflict=true;
      const c=aliases[s.toUpperCase()];
      if(unit&&unit!==c)conflict=true;unit=c;return '';
    }).trim();
@@ -102,6 +103,26 @@ const Finance=(()=>{
      total+=r.value;
    }
    if(!Number.isSafeInteger(total))throw Error('total');
+   const rules=data.smartRules===undefined?[]:data.smartRules;
+   const extra=data.separate===undefined?[]:data.separate;
+   if(!Array.isArray(rules)||!Array.isArray(extra)||rules.length>10000||extra.length>100000)throw Error('smart');
+   const seen=new Set(),ids=new Set(data.rows.map(r=>r.id));
+   const special=['investment','transfer','tax','gift'];
+   const short=(v,n)=>typeof v==='string'&&v.length<=n;
+   for(const r of rules){
+     if(!r||!short(r.key,120)||!r.key||seen.has(r.key)||!Number.isInteger(r.group)||r.group<0||r.group>29||
+       ![...P.keys,...special].includes(r.k)||!short(r.label,120)||!short(r.custom??'',30))throw Error('rule');
+     seen.add(r.key);
+   }
+   for(const r of extra){
+     if(!r||!Number.isSafeInteger(r.id)||r.id<=0||r.id>=1e15||ids.has(r.id)||!special.includes(r.k)||
+       !P.validDay(r.date)||!P.validAmount(r.value)||!short(r.note,120)||!codes.includes(r.origin?.unit)||!P.validAmount(r.origin.amount))throw Error('separate');
+     ids.add(r.id);
+   }
+   for(const r of [...data.rows,...extra]){
+     if(!short(r.raw??'',120)||!short(r.matchKey??'',120)||!short(r.custom??'',30)||!short(r.detail??'',150)||
+       !short(r.group??'',2))throw Error('metadata');
+   }
    if(typeof Kane!=='undefined')Kane.check(data);
    if(typeof Plans!=='undefined')Plans.check(data);
    if(typeof Holdings!=='undefined')Holdings.check(data);

@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
                 String u=request.getUrl().toString();
                 if(u.startsWith(ORIGIN)){
                     String name=u.substring(ORIGIN.length());
-                    if(name.matches("index\\.html|banks/[a-z0-9]+\\.jpg|metals\\.js|holdings\\.js|savings\\.js|flags/[a-z]{2}\\.svg|surface\\.js|surface\\.css|kane\\.js|app\\.js|i18n\\.js|core\\.js|theme\\.js|finance\\.js|views\\.js|catalog\\.js|plans\\.js|organizer\\.js|style\\.css")){
+                    if(name.matches("index\\.html|banks/[a-z0-9]+\\.jpg|expanded\\.js|lexicon\\.js|smart\\.js|quick\\.js|metals\\.js|holdings\\.js|savings\\.js|flags/[a-z]{2}\\.svg|surface\\.js|surface\\.css|kane\\.js|app\\.js|i18n\\.js|core\\.js|theme\\.js|finance\\.js|views\\.js|catalog\\.js|plans\\.js|organizer\\.js|style\\.css")){
                         String mime=name.endsWith("jpg")?"image/jpeg":name.endsWith("svg")?"image/svg+xml":name.endsWith("js")?"application/javascript":name.endsWith("css")?"text/css":"text/html";
                         try{return new WebResourceResponse(mime,"UTF-8",getAssets().open(name));}
                         catch(IOException ignored){}

@@ -110,7 +110,7 @@ function hero(x,full=false){
 }
 function row(r,recent=false){
  const inc=isIn(r.k),o=original(r);
- return btn('edit:'+r.id,ci(r.k)+`<div class="grow"><b>${esc(r.note||name(r.k))}</b>${recent||r.note?'<small>'+(recent?dateStr(r.date)+(r.note?' · '+name(r.k):''):name(r.k))+'</small>':''}</div><b class="${inc?'positive':''}">${inc?'+':'−'}${money(r.value)}${o.unit!==account()?'<small class="original">'+fmt(o.amount,o.unit)+' · '+o.unit+'</small>':''}</b>`,'row');
+ return btn('edit:'+r.id,ci(r.k)+`<div class="grow"><b>${esc(r.note||esc(r.raw?smartLabel(r):name(r.k)))}</b>${recent||r.note?'<small>'+(recent?dateStr(r.date)+(r.note?' · '+esc(r.raw?smartLabel(r):name(r.k)):''):esc(r.raw?smartLabel(r):name(r.k)))+'</small>':''}</div><b class="${inc?'positive':''}">${inc?'+':'−'}${money(r.value)}${o.unit!==account()?'<small class="original">'+fmt(o.amount,o.unit)+' · '+o.unit+'</small>':''}</b>`,'row');
 }
 function bars(x){
  const end=m===current()?+today.slice(-2):days(m);
@@ -124,7 +124,7 @@ function bars(x){
  <div class="bars">${data.map(({d,v})=>btn('daily:'+d,`<div class="bar" style="height:${v?Math.max(4,v/peak*72):2}px"><span>${v?compact(v):''}</span></div><small>${shortDate(d)}</small>`,'barcol')).join('')}</div></div>`;
 }
 function home(x){
- return hero(x,true)+`<form id="quick" class="card box"><div class="line"><h2>${t('一句话记账','Quick entry')}</h2>${btn('add',t('手动记账','Manual')+arrow(),'link')}</div><div class="field">${icon('edit',19)}<input maxlength="100" id="words" enterkeyhint="done" autocomplete="off" placeholder="${t('试试「早餐五元」或「早饭5」','Try “Breakfast 5” or “Salary 3000”')}"><button class="send" aria-label="${t('保存','Save')}">${icon('send',20)}</button></div><div id="preview" aria-live="polite"></div></form>`+
+ return hero(x,true)+`<form id="quick" class="card box"><div class="line"><h2>${t('一句话记账','Quick entry')}</h2>${btn('smartManage',t('规则','Rules'),'link')}${btn('add',t('手动记账','Manual')+arrow(),'link')}</div><div class="field">${icon('edit',19)}<input maxlength="100" id="words" enterkeyhint="done" autocomplete="off" placeholder="${t('试试「早餐五元」或「早饭5」','Try “Breakfast 5” or “Salary 3000”')}"><button class="send" aria-label="${t('保存','Save')}">${icon('send',20)}</button></div><div id="preview" aria-live="polite"></div></form>`+
  renewalBanner()+fxCard()+metalCard()+bars(x)+(x.exp.length?section(t('支出分类','Spending by category'),'review')+
  `<div class="three card categories">${x.exp.slice(0,3).map(a=>btn('cat:'+a.k,ci(a.k)+`<span>${name(a.k)}</span><b>${money(a.value,0)}</b><small>${pct(a.value,x.spent)}</small>`,'mini')).join('')}</div>`:'')+
  section(t('最近记录','Recent entries'),'ledger')+`<div class="card">${x.rows.slice(0,5).map(r=>row(r,true)).join('')||empty()}</div>`;
@@ -147,7 +147,7 @@ function results(x){
  const groups={},q=search.trim().toLowerCase();
  for(const r of x.rows){
    if(category&&r.k!==category||filter!=='all'&&isIn(r.k)!==(filter==='in'))continue;
-   if(![r.note,...cats[r.k].slice(0,2),name(r.k),num(r.value),r.date,String(r.value/100),original(r).unit,String(original(r).amount/100)].join(' ').toLowerCase().includes(q))continue;
+   if(![r.note,r.raw,r.detail,r.custom,r.wallet,SL.title(+r.group),...cats[r.k].slice(0,2),name(r.k),num(r.value),r.date,String(r.value/100),original(r).unit,String(original(r).amount/100)].join(' ').toLowerCase().includes(q))continue;
    (groups[r.date]??=[]).push(r);
  }
  return Object.entries(groups).map(([d,rows])=>{
@@ -250,6 +250,7 @@ function editor(){
  <div id="entryQuote" class="green"></div><div id="picker">${picker()}</div>
  <div class="card"><label class="row">${badge('cal')}${t('日期','Date')}<input id="date" type="date" min="1900-01-01" max="${today}" value="${draft.date}"></label>
  <label class="row">${badge('bill')}${t('备注','Note')}<input id="note" maxlength="120" placeholder="${t('可选','Optional')}" value="${esc(draft.note)}"></label></div>
+ ${draft.matchKey&&!draft.explicit?'<label class="row"><input id="rememberSmart" type="checkbox">'+t('记住相同描述的分类','Remember this category')+'</label>':''}
  <button type="submit" class="primary">${icon('check')}${t('保存记录','Save entry')}</button></form>
  ${draft.id?btn('delete',t('删除记录','Delete entry'),'danger'):''}`;
 }
@@ -308,21 +309,19 @@ function commit(data,target,subtitle,entry){
  if(entry&&!isIn(entry.k)&&anomalies(db,target).some(a=>a.r.id===entry.id))alert+=(alert?'\n':'')+t('这笔比平时高，详情见复盘','Higher than usual. See Insights.');
  toast(subtitle+(alert?'\n'+alert:''));
 }
-function addRow(r){
+function addRow(r,smartRules=db.smartRules){
  if(!validAmount(r.value)){toast(t('请输入有效金额，最多两位小数','Enter a positive amount with up to 2 decimals'));return}
  if(!validDay(r.date)||r.date>day()){toast(t('请选择今天或之前的日期','Choose today or an earlier date'));return}
  if(!r.id)r.id=db.rows.reduce((max,item)=>Math.max(max,item.id+1),Date.now());
  const rows=db.rows.filter(item=>item.id!==r.id).concat(r);
- commit({...db,rows},r.date.slice(0,7),t('已记 · ','Saved · ')+summary(r),r);
+ commit({...db,rows,smartRules},r.date.slice(0,7),t('已记 · ','Saved · ')+summary(r),r);
 }
 function summary(r){
  const o=original(r);
  return dateStr(r.date)+' '+(r.note||name(r.k))+(!han()?' ':'')+(o.unit===account()?plain(r.value):fmt(o.amount,o.unit)+' ≈ '+money(r.value));
 }
 function quick(){
- const r=parseQuick($('#words').value);
- if(!r){toast(t('每次输入一笔，如“午餐12.5”','Enter one item, e.g. “Lunch 12.5”'));return}
- today=day();addRow({...r,date:today});
+ submitSmart();
 }
 function revealPreview(){
  const box=$('#quick');
@@ -335,15 +334,17 @@ window.addEventListener('resize',()=>requestAnimationFrame(revealPreview));
 document.addEventListener('focusin',e=>{if(e.target.id==='words')requestAnimationFrame(revealPreview)});
 function preview(){
  requestAnimationFrame(revealPreview);
- const s=$('#words').value,r=parseQuick(s);
- $('#preview').textContent=!s.trim()?'':!r?t('请填写一笔金额','Enter one amount'):
-   (isIn(r.k)?t('收入','Income'):t('支出','Expense'))+' · '+summary({...r,date:day()})+(r.note?' · '+name(r.k):'');
+ smartPreview();
 }
 function manual(){
  const v=amount($('#value').value);
- const r=F.book(draft,v,$('#entryCode').value,account(),quotes);
+ let r=F.book({...draft},v,$('#entryCode').value,account(),quotes);
  delete r.initCode;
- addRow({...r,date:$('#date').value,note:$('#note').value.trim()});
+ let rules=db.smartRules;
+ const rule={key:r.matchKey,k:r.k,group:0,label:''};
+ if(r.raw&&db.rows.find(x=>x.id===r.id)?.k!==r.k)r=changeClass(r,rule);
+ if($('#rememberSmart')?.checked)rules=rulesOf().filter(x=>x.key!==rule.key).concat(rule);
+ addRow({...r,date:$('#date').value,note:$('#note').value.trim()},rules);
 }
 function limit(target){
  capMonth=target;const v=budget(db,target);
@@ -387,6 +388,7 @@ function receiveBackup(raw){
 }
 function act(action){
  const [a,v]=action.split(':');
+ if(smartAction(a,v))return;
  if(metalAction(a,v)||savingsAction(a,v)||surfaceAction(a,v)||kaneAction(a,v)||planAction(a,v)||extraAction(a,v))return;
  if(['ledger','cat','filter','daily'].includes(a))ledgerMode='rows';
  if(['home','review','ledger','more'].includes(a)){reviewMode='overview';tab=a;filter='all';search='';category='';split='out';render();return}
@@ -406,7 +408,7 @@ function act(action){
        btn('restore',icon('down')+t('从备份恢复','Restore backup'),'danger muted'));
      break;
    case 'about':
-     modal('Kane'+' V1.7.3','<p>'+st('private')+'</p><p>'+t('支出达到 80%、用完预算或超支时提醒。收入单独统计，不增加可用预算。','Alerts at 80%, 100% and over budget. Income does not raise your limit.')+'</p>');
+     modal('Kane'+' V1.7.4','<p>'+st('private')+'</p><p>'+t('支出达到 80%、用完预算或超支时提醒。收入单独统计，不增加可用预算。','Alerts at 80%, 100% and over budget. Income does not raise your limit.')+'</p>');
      break;
    case 'close':dismissSheet();break;
    case 'months':year=+m.slice(0,4);months();break;

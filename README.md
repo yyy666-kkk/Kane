@@ -1,8 +1,8 @@
 # Kane · 一句话记账
 
-**[下载 Kane V1.7.3 安卓安装包](https://github.com/yyy666-kkk/Kane/releases/download/v1.7.3/Kane-V1.7.3.apk)**　·　[更新说明](https://github.com/yyy666-kkk/Kane/releases/tag/v1.7.3)　·　[使用指南](使用说明.md)　·　[构建与测试](BUILD.md)
+**[下载 Kane V1.7.4 安卓安装包](https://github.com/yyy666-kkk/Kane/releases/download/v1.7.4/Kane-V1.7.4.apk)**　·　[更新说明](https://github.com/yyy666-kkk/Kane/releases/tag/v1.7.4)　·　[使用指南](使用说明.md)　·　[构建与测试](BUILD.md)
 
-Android 11 及以上 · APK 约 1.05 MiB · 11 种语言 · 22 种货币
+Android 11 及以上 · APK 约 1.18 MiB · 11 种语言 · 22 种货币
 
 输入「早餐五元」，确认预览后按回车，Kane 就会填好日期、金额和分类，更新本月预算余额。想知道这个月早餐花了多少，打开复盘就能看。想知道分散在微信、支付宝和银行卡里的钱加起来有多少，打开储蓄就能看。
 
@@ -13,6 +13,10 @@ Android 11 及以上 · APK 约 1.05 MiB · 11 种语言 · 22 种货币
 </p>
 
 截图使用示例账本，价格和汇率为截图时的数据。
+
+## V1.7.4 智能记账与独立流水
+
+新增离线词库与交易复核。详见[更新记录](CHANGELOG.md)。升级前建议导出账本。
 
 ## V1.7.3 新增「今日参考价」
 
@@ -40,7 +44,7 @@ Android 11 及以上 · APK 约 1.05 MiB · 11 种语言 · 22 种货币
 
 **适合想随手记一笔、月底看明白、随时带走账本的人。** 当前版本无需注册，无广告和营销弹窗，记账、预算、复盘、备份和导出都免费。
 
-| 日常需求 | Kane V1.7.3 | 其他产品的公开说明 |
+| 日常需求 | Kane V1.7.4 | 其他产品的公开说明 |
 | --- | --- | --- |
 | 长期使用预算和报表 | 无需订阅，安装即可使用 | [YNAB 的定价页](https://www.ynab.com/pricing)列出免费试用期及月付、年付订阅。 |
 | 取回账目，自己做分析 | 免费导出 Excel、CSV、PDF 报表，可用 JSON 迁移账本与设置 | [BudgetBakers Wallet 的帮助页](https://support.budgetbakers.com/hc/en-us/articles/7151606064018-How-to-export-transactions-from-Wallet)将交易记录导出列为 Premium 功能。 |

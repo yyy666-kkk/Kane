@@ -358,7 +358,7 @@ try{
        previous=state.layout;
        bars.push(state.bar);
      }
-     assert.equal(await exec("$('.settingsTitle small').textContent"),'V1.7.3');
+     assert.equal(await exec("$('.settingsTitle small').textContent"),'V1.7.4');
      if(process.argv.includes('--nav-only')){
        await exec(`nav.hidden=true;main.style.cssText='padding:0;margin:0;display:grid;gap:10px';main.innerHTML=${JSON.stringify(bars.join(''))};main.querySelectorAll('nav').forEach(n=>n.style.position='static');window.scrollTo(0,0)`);
        const height=await exec('main.offsetHeight');
@@ -425,6 +425,27 @@ try{
  await cdp('Page.reload');await sleep(600);
  console.log(await exec('document.body.innerText.slice(0,280)'));
  await snap('empty');
+ await quick('上个月交房租1500');
+ assert.equal(await exec('db.rows.length'),0);
+ assert.match(await exec("$('#preview').textContent"),/明确日期/);
+ await quick('三角钢琴2000，激光打印机800，打车去医院30');
+ assert.deepEqual(await exec('db.rows.map(r=>r.group)'),['13','10','03']);
+ await click('smartManage');await click('smartUndo');
+ await quick('今天早饭8块，午饭18，打印资料5元，晚上打车20块');
+ assert.deepEqual(await exec('[db.rows.length,month(db,m).spent]'),[4,5100]);
+ await quick('今天早饭8块，午饭18，打印资料5元，晚上打车20块');
+ assert.equal(await exec('db.rows.length'),4);
+ await click('smartManage');await click('smartUndo');
+ await quick('基金500，公交卡充值50');
+ assert.deepEqual(await exec('[db.rows.length,db.separate.length,month(db,m).spent]'),[0,2,0]);
+ await click('smartManage');await click('smartUndo');
+ await quick('神秘物品18');
+ assert.equal(await exec('dlg.open'),true);
+ await exec("$('#smartPick0').value='study';$('#learn0').checked=true");
+ await click('smartSave');
+ assert.equal(await exec("smartRead('神秘物品20').rows[0].k"),'study');
+ await click('smartManage');await click('ruleRemove:0');await click('smartUndo');
+ assert.deepEqual(await exec('[db.rows.length,db.smartRules.length]'),[0,0]);
  await click('budget');await input('#limit','100');await exec("$('#cap').requestSubmit()");
  await input('#words','早餐五元');assert.match(await exec("$('#preview').textContent"),/早餐5元/);
  await exec("$('#words').focus()");
@@ -603,3 +624,4 @@ try{
  else browser.kill();
  if(ws)ws.close();
 }
+

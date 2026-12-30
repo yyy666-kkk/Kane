@@ -1,23 +1,9 @@
-# PowerShell 7 on Windows. Local, untracked toolchain folders are also supported.
 $ErrorActionPreference="Stop"
 Set-Location -LiteralPath $PSScriptRoot
-$jdk=$env:JAVA_HOME
-if(!$jdk -and (Test-Path .toolchain)){
-    $jdk=(Get-ChildItem .toolchain -Directory -Filter "jdk-17*" | Select-Object -First 1).FullName
-}
-$android=$env:ANDROID_HOME
-if(!$android){$android=$env:ANDROID_SDK_ROOT}
-if($android -and (Test-Path "$android\platforms\android-37\android.jar")){
-    $sdk="$android\platforms\android-37\android.jar"
-    $bt="$android\build-tools\35.0.0"
-}else{
-    $bt="$PSScriptRoot\.toolchain\android-15"
-    $sdk="$PSScriptRoot\.toolchain\android-37.0\android.jar"
-}
+$jdk=(Get-ChildItem .toolchain -Directory -Filter "jdk-17*" | Select-Object -First 1).FullName
 $java="$jdk\bin\java.exe"
-foreach($tool in $java,"$jdk\bin\javac.exe","$bt\aapt2.exe","$bt\lib\d8.jar","$bt\lib\apksigner.jar","$bt\zipalign.exe",$sdk){
-    if(!(Test-Path -LiteralPath $tool)){throw "Missing $tool. See BUILD.md for Windows prerequisites."}
-}
+$bt="$PSScriptRoot\.toolchain\android-15"
+$sdk=".toolchain\android-37.0\android.jar"
 function Invoke-WalletTool($executable) {
     & $executable @args
     if ($LASTEXITCODE -ne 0) {throw "Failed $executable ($LASTEXITCODE)"}
@@ -47,9 +33,12 @@ if(!(Test-Path $key)){
     [IO.File]::WriteAllText((Join-Path $PSScriptRoot $pass),[Convert]::ToBase64String($buf))
     Invoke-WalletTool "$jdk\bin\keytool.exe" -genkeypair -alias wallet -keystore $key -storetype PKCS12 "-storepass:file" $pass -keyalg RSA -keysize 3072 -validity 15000 -dname "CN=Pocket Wallet"
 }
-$out="Kane-V1.7.3.apk"
+$out="Kane-V1.7.4.apk"
 Invoke-WalletTool $java -jar "$bt\lib\apksigner.jar" sign --ks $key --ks-pass "file:$pass" --v4-signing-enabled false --out $out "$work\aligned.apk"
 Invoke-WalletTool $java -jar "$bt\lib\apksigner.jar" verify --verbose --print-certs $out
 Invoke-WalletTool "$bt\zipalign.exe" -c 4 $out
 Invoke-WalletTool "$bt\aapt2.exe" dump badging $out
 Get-FileHash -LiteralPath $out
+
+
+
